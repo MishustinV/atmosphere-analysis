@@ -1,0 +1,100 @@
+===== 1. Интерфейс IAlertable: код работает через контракт =====
+BaseMeasurement(): #1
+TemperatureMeasurement(): #1
+BaseMeasurement(): #2
+PressureMeasurement(): #2
+-- AlertCenter::Process(const IAlertable&) принимает любой класс-реализацию --
+ТРЕВОГА: температура 120 °C вне нормы
+Тревога не нужна
+
+===== 2. Множественное наследование =====
+Как BaseMeasurement: #1 temperature = 120 °C [станция NOAA-GS-1, прибор T-100], аномалия, 393.15 K
+Как IAlertable:      температура 120 °C вне нормы
+
+===== 3. Раннее и позднее связывание =====
+BaseMeasurement(): #3
+TemperatureMeasurement(): #3
+BaseMeasurement(): #4
+PressureMeasurement(): #4
+BaseMeasurement(): #5
+HumidityMeasurement(): #5
+-- вызов через указатель на BaseMeasurement --
+GetKind() (не виртуальный):  измерение
+Describe() (виртуальный):    #3 temperature = 25.5 °C [станция NOAA-GS-1, прибор T-101], норма, 298.65 K
+GetKind() (не виртуальный):  измерение
+Describe() (виртуальный):    #4 pressure = 1013.2 гПа (759.963 мм рт. ст.), станция NOAA-GS-1
+GetKind() (не виртуальный):  измерение
+Describe() (виртуальный):    #5 humidity = 60 % [станция NOAA-GS-1, прибор H-300], норма
+-- тот же метод через объект наследника --
+hot.GetKind(): температура
+
+===== 4. dynamic_cast: проверка типа во время выполнения =====
+Тревога не нужна
+Тревога не нужна
+#5: тревоги по этому измерению не подаются
+-- приведение к ссылке при неподходящем типе бросает bad_cast --
+Перехвачено std::bad_cast: влажность не реализует IAlertable
+
+===== 5. Конфигурирование: объект поведения INormPolicy =====
+BaseMeasurement(): #6
+TemperatureMeasurement(): #6
+Норма: тропосфера, 20 градусов аномалия: нет
+-- правило заменено во время работы --
+Норма: стратосфера, 20 градусов аномалия: да
+
+===== 6. Исключения =====
+-- 6.1 некорректное значение: InvalidMeasurementError --
+BaseMeasurement(): #7
+TemperatureMeasurement(): #7
+fine создан, создаём измерение с NaN
+~TemperatureMeasurement: #7
+~BaseMeasurement: #7
+Перехвачено: некорректное измерение: значение не может быть NaN или бесконечностью
+Номеров израсходовано: 1 (только на fine, некорректное измерение номер не получило)
+
+-- 6.2 переполнение пакета: PacketFullError --
+BaseMeasurement(): #8
+TemperatureMeasurement(): #8
+BaseMeasurement(): #9
+TemperatureMeasurement(): #9
+BaseMeasurement(): #10
+TemperatureMeasurement(): #10
+Packet создан: P001
+Packet создан: P002
+  измерение #8 -> пакет P001
+  измерение #9 -> пакет P001
+  пакет P001 переполнен (максимум 2): измерение #10 -> запасной пакет P002
+В основном пакете: 2, в запасном: 1
+
+-- 6.3 пустое измерение и строгая гарантия --
+Перехвачено: нельзя добавить пустое измерение
+Измерений в пакете до и после неудачной попытки: 2 и 2
+
+-- 6.4 переполнение потока: обработчики от частного типа к общему --
+DataStream создан для спутника: NOAA-20
+Превышена вместимость: поток NOAA-20 переполнен (максимум 1 пакетов)
+-- выход из блока --
+DataStream уничтожен: NOAA-20 (все пакеты уничтожены вместе с ним)
+Packet уничтожен: P001 (измерения остаются живы)
+Packet уничтожен: P002 (измерения остаются живы)
+Packet уничтожен: P001 (измерения остаются живы)
+~TemperatureMeasurement: #10
+~BaseMeasurement: #10
+~TemperatureMeasurement: #9
+~BaseMeasurement: #9
+~TemperatureMeasurement: #8
+~BaseMeasurement: #8
+
+===== Конец main =====
+~TemperatureMeasurement: #6
+~BaseMeasurement: #6
+~HumidityMeasurement: #5
+~BaseMeasurement: #5
+~PressureMeasurement: #4
+~BaseMeasurement: #4
+~TemperatureMeasurement: #3
+~BaseMeasurement: #3
+~PressureMeasurement: #2
+~BaseMeasurement: #2
+~TemperatureMeasurement: #1
+~BaseMeasurement: #1
