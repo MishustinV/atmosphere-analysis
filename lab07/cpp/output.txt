@@ -1,0 +1,114 @@
+===== 0. Создание измерений (разные классы иерархии) =====
+BaseMeasurement(): #1
+TemperatureMeasurement(): #1
+BaseMeasurement(): #2
+PressureMeasurement(): #2
+BaseMeasurement(): #3
+HumidityMeasurement(): #3
+BaseMeasurement(): #4
+HumidityMeasurement(): #4
+BaseMeasurement(): #5
+TemperatureMeasurement(): #5
+BaseMeasurement(): #6
+TemperatureMeasurement(): #6
+BaseMeasurement(): #7
+TemperatureMeasurement(): #7
+
+===== 1. Контейнеры =====
+-- vector<unique_ptr<BaseMeasurement>>: объекты разных классов через указатель на базу --
+  #1 temperature = 25.5 °C [станция NOAA-GS-1, прибор T-100], норма, 298.65 K
+  #2 pressure = 1013.2 гПа (759.963 мм рт. ст.), станция NOAA-GS-1
+  #3 humidity = 60 % [станция NOAA-GS-1, прибор H-300], норма
+  #4 humidity = 120 % [станция NOAA-GS-1, прибор H-301], аномалия
+  #5 temperature = 120 °C [станция NOAA-GS-1, прибор T-101], аномалия, 393.15 K
+  #6 temperature = 18 °C [станция NOAA-GS-1, прибор T-102], норма, 291.15 K
+  #7 temperature = -5 °C [станция ESA-GS-2, прибор T-900], норма, 268.15 K
+-- array<string_view, 3>: фиксированный набор параметров --
+  размер 3, PARAMETERS[1] = pressure
+-- list<string>: очередь пакетов на разбор --
+-- map<string, int>: сколько измерений каждого параметра (обход по алфавиту) --
+  humidity: 2
+  pressure: 1
+  temperature: 4
+-- span<const double>: одна функция для вектора, массива и части вектора --
+  SumOf(vector)            = 158.5
+  SumOf(первые два)        = 43.5
+  SumOf(array поправок)    = 0.4
+
+===== 2. Алгоритмы и лямбда-функции =====
+-- sort: измерения по времени (метод реестра) --
+  2026-10-15T09:30 #6 temperature
+  2026-10-15T09:45 #7 temperature
+  2026-10-15T10:00 #1 temperature
+  2026-10-15T10:00 #2 pressure
+  2026-10-15T10:01 #3 humidity
+  2026-10-15T10:02 #4 humidity
+  2026-10-15T10:03 #5 temperature
+-- find_if: первое аномальное измерение --
+  найдено: #4 humidity = 120 % [станция NOAA-GS-1, прибор H-301], аномалия
+-- find и erase для list: пакет P003 вышел из очереди --
+  в очереди осталось: 2
+-- transform: измерения -> записи --
+  записей: 7
+-- copy_if: аномальные записи; copy: полная копия --
+  аномалий: 2, в архиве: 7
+-- any_of: есть ли аномальная температура --
+  да
+-- min_element и max_element: температура (проекция по полю value) --
+  минимум: #7 temperature=-5
+  максимум: #5 temperature=120 (аномалия)
+-- views::filter | views::transform: параметры аномальных записей (без копирования) --
+  humidity
+  temperature
+-- remove_if + erase и std::erase_if: убрать нормальные записи из архива --
+  в архиве осталось: 2
+  температур после erase_if: 3
+-- transform: значения температур в вектор double --
+  сумма: 38.5
+-- erase_if для реестра: аномальные измерения удаляются и уничтожаются --
+~HumidityMeasurement: #4
+~BaseMeasurement: #4
+~TemperatureMeasurement: #5
+~BaseMeasurement: #5
+  в реестре осталось: 5
+
+===== 3. std::variant и std::visit =====
+  принят пакет P001, измерений: 10
+  отклонён пакет P002: нет части полей
+  потеряна связь со спутником NOAA-20, последнее измерение #6
+  принят пакет P004, измерений: 4
+  событий с пакетом: 3, потерь связи: 1
+
+===== 4. Захват переменных =====
+limit изменён на 1000 после создания лямбд
+[limit]  (копия, 50):     значений больше: 4
+[&limit] (ссылка, 1000):  значений больше: 1
+[this] в методе реестра: измерений станции NOAA-GS-1: 4
+
+===== 5. std::function в поле =====
+BaseMeasurement(): #8
+TemperatureMeasurement(): #8
+правило тропосферы, 20 градусов - аномалия: нет
+правило стратосферы, 20 градусов - аномалия: да
+правило с захватом [upper = 30], 20 градусов - аномалия: нет
+
+===== 6. Обобщённая лямбда =====
+array<string_view>:      temperature; pressure; humidity; 
+list<string>:            P002; P004; 
+vector<double>:          18; -5; 25.5; 
+vector<MeasurementRecord>: #4 humidity=120 (аномалия); #5 temperature=120 (аномалия); 
+шаблонная лямбда, элементов 4: 25.5; 18; -5; 120; 
+
+===== Конец main =====
+~TemperatureMeasurement: #8
+~BaseMeasurement: #8
+~TemperatureMeasurement: #6
+~BaseMeasurement: #6
+~TemperatureMeasurement: #7
+~BaseMeasurement: #7
+~TemperatureMeasurement: #1
+~BaseMeasurement: #1
+~PressureMeasurement: #2
+~BaseMeasurement: #2
+~HumidityMeasurement: #3
+~BaseMeasurement: #3
